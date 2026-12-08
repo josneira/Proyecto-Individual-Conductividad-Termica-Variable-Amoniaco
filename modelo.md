@@ -37,63 +37,17 @@ A continuación se presentan los supuestos sobre los que se basa el modelo
 
 ![Esquema físico](figs/Diagrama.drawio.png)
 
-**Figura 1.** (a) Esquema del tanque, sin escala y con la pared exagerada. (b) Perfil de temperatura y de $k_w$ a través de la pared, calculado para LF95 en estado estacionario con la ley lineal de $k_w$ (11 nodos de ejemplo).
+**Figura 1.** (a) Esquema del tanque vertical sin escala con sus contribuciones de calor
 
 Los flujos de calor de la Figura 1a son:
+$Q_{L,in}$: calor que entra desde el aire por la pared mojada, a través de la perlita, hasta el líquido.
+$Q_b$: calor que entra desde el aire por el fondo del tanque y pasa directo al líquido.
+$Q_{w,i}$: fracción $\eta_w$ del calor de la pared seca que baja por la pared hasta la interfaz y llega al líquido.
+$Q_{VL}$: calor que el vapor le transfiere al líquido por conducción en la interfaz.
 
-| Flujo | De dónde viene | A dónde va |
-|---|---|---|
-| $Q_{L,in}$ | Aire → pared mojada | Líquido |
-| $Q_b$ | Aire → fondo | Líquido |
-| $Q_V$ | Aire → pared seca | Se reparte: fracción $\eta_w$ al líquido ($Q_{w,i}$) y $(1-\eta_w)$ al vapor |
-| $Q_{VL}$ | Vapor | Líquido (por la interfaz) |
 
-El calor que llega al líquido se convierte en evaporación. El techo se considera adiabático.
 
-![Diagrama de acoplamiento](figs/diagrama_acoplamiento.png)
-
-**Figura 2.** Orden de cálculo del programa. En cada paso del integrador se calculan en secuencia el líquido, el vapor y la pared.
-
----
-
-## 3. Modelo físico
-
-### 3.1 Qué se incluye
-
-- Calor desde el aire por la pared mojada, con conducción radial transitoria en la perlita.
-- Calor desde el aire por la pared seca hacia el vapor, y por el fondo.
-- Evaporación del líquido en la interfaz.
-- En el vapor: avance del gas hacia arriba (advección), conducción axial y calentamiento por la pared.
-- Calor del vapor hacia el líquido por la interfaz.
-- Ciclo diario de la temperatura del aire.
-- Propiedades del vapor que dependen de $T$ (CoolProp): $\rho_V$, $c_{p,V}$ y $k_V$.
-- **Solo en el caso modificado:** $k_w$ depende de $T$.
-
-### 3.2 Qué se deja fuera
-
-- Convección natural y estratificación en el líquido, y variaciones de presión.
-- Gradientes radiales en el vapor.
-- Conducción axial en la pared, capa metálica y resistencias de contacto.
-- Calor por el techo, radiación solar y humedad de la perlita.
-
-### 3.3 Supuestos
-
-1. **Líquido mezclado a $T_{sat}$.** La presión es constante y el BOG se retira, así que la interfaz está en equilibrio. Por eso $\rho_L$, $h_L$ y $h_V$ son constantes y todo el calor que llega al líquido evapora masa.
-2. **Vapor unidimensional en $z$.** En un tanque grande el gas sube casi como un flujo uniforme y los gradientes radiales son pequeños frente a los axiales (Huerta y Vesovic, 2019).
-3. **$\rho_V$ y $c_{p,V}$ uniformes en $z$**, iguales al promedio del perfil. Es una simplificación del código original. Solo $k_V$ varía con $z$.
-4. **Propiedades del vapor desde CoolProp** (Bell et al., 2014). $k_V$ se evalúa en $T + 10^{-3}$ K, para evitar fallos numéricos sobre la curva de saturación.
-5. **Pared 1D radial y de una sola capa efectiva.** El espesor del aislante es mucho menor que el radio del tanque (en LF95, 0.46 m frente a unos 30 m), así que el flujo es casi radial. $k_w$ es una conductividad efectiva que agrupa conducción del gas, del sólido y radiación (Ratnakar et al., 2023).
-6. **Coeficientes globales para fondo y pared seca** ($U_L$, $U_V$) y coeficientes de película para la pared mojada ($H_L$ interior, $h_{env}$ exterior). Es una práctica estándar (Bergman et al., 2011).
-7. **Reparto del calor de la pared seca.** Una fracción $\eta_w$ (0.70 en LF95) baja por la capa límite pegada a la pared y llega directo a la interfaz. El resto calienta el vapor (Huerta y Vesovic, 2025).
-8. **Ambiente con un solo ciclo diario**, sin variación anual.
-9. **Techo adiabático.**
-10. **$\rho_w$ y $c_{p,w}$ constantes.** Solo $k_w$ depende de $T$.
-11. **Condición inicial.** El vapor parte a $T_{sat}$ y la pared a $T_{env}(0)$.
-12. **Conductividad siempre positiva.** El código lo verifica antes y después de integrar.
-
----
-
-## 4. Modelo matemático
+##  Modelo matemático
 
 El estado del sistema es $\mathbf{y} = [V_L,\ T_{V,i},\ T_{w,j}]$: el volumen de líquido, la temperatura del vapor en cada nodo $z_i$ y la de la pared en cada nodo $r_j$. La coordenada axial $z$ va de 0 (interfaz) a $l_V$ (techo), y la radial $r$ de $r_i = d_i/2$ a $r_o = d_o/2$.
 
@@ -209,39 +163,7 @@ La segunda ecuación es el balance de masa de todo el tanque.
 - El error converge con orden ≈ 2 al refinar la malla.
 - Los balances de energía de la pared y del sistema cierran con error menor a 1 %.
 
----
 
-## 5. Nomenclatura
-
-| Símbolo | Descripción | Unidad |
-|---|---|---|
-| $V$, $V_L$ | volumen del tanque y del líquido | m³ |
-| $d_i$, $d_o$; $r_i$, $r_o$ | diámetro y radio interior y exterior | m |
-| $l$, $l_L$, $l_V$ | altura total, de líquido y de vapor | m |
-| $A_T$, $A_L$, $A_V$ | sección del tanque, áreas de pared mojada y seca | m² |
-| $LF$ | fracción de llenado inicial | – |
-| $z$, $r$ | coordenada axial (desde la interfaz) y radial | m |
-| $T_{sat}$ | temperatura de saturación (= temperatura del líquido) | K |
-| $T_V$, $\bar T_V$ | temperatura del vapor y su media | K |
-| $T_w$, $T_{si}$, $T_{so}$ | temperatura de la pared y de sus caras interior y exterior | K |
-| $T_{env}$, $\bar T_{day}$, $\Delta T_{day}$ | temperatura del aire, media y rango diarios | K |
-| $\rho_L$, $\bar\rho_V$, $\rho_{V,sat}$, $\rho_w$ | densidades | kg m⁻³ |
-| $h_L$, $h_V$, $\Delta h_{LV}$ | entalpías y calor latente | J kg⁻¹ |
-| $c_{p,V}$, $c_{p,w}$ | capacidades caloríficas | J kg⁻¹ K⁻¹ |
-| $k_V$, $\bar k_V$, $k_w$, $k_0$ | conductividades del vapor y de la pared | W m⁻¹ K⁻¹ |
-| $\beta_w$, $T_{0,w}$ | pendiente y temperatura de referencia de la ley lineal | K⁻¹, K |
-| $P$ | presión (tanque y gas en la perlita) | Pa |
-| $H_L$, $h_{env}$ | coeficientes de película interior y exterior | W m⁻² K⁻¹ |
-| $U_L$, $U_V$ | coeficientes globales de fondo y pared seca | W m⁻² K⁻¹ |
-| $\eta_w$ | fracción del calor de la pared seca que va a la interfaz | – |
-| $Q_{L,in}$, $Q_b$, $Q_{VL}$, $Q_V$, $Q_{w,i}$, $Q_{env,w}$ | flujos de calor | W |
-| $Q_{L,tot}$ | calor total que llega al líquido | W |
-| $S_{wall}$ | calor que la pared seca entrega al vapor, por volumen | W m⁻³ |
-| $B_L$, $\dot m_{BOG}$ | tasa de evaporación y flujo de BOG | kg s⁻¹ |
-| $v_z$, $v_{int}$ | velocidad del vapor y término de la interfaz | m s⁻¹ |
-| $\Delta z$ | distancia entre nodos en $z$ | m |
-
----
 
 ## 6. Limitaciones conocidas
 
