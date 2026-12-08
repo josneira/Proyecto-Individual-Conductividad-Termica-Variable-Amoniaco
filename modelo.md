@@ -35,7 +35,7 @@ A continuación se presentan los supuestos sobre los que se basa el modelo
 
 ## 2. Esquema físico
 
-![Esquema físico](figs/esquema_fisico.png)
+![Esquema físico](figs/Diagrama.drawio.png)
 
 **Figura 1.** (a) Esquema del tanque, sin escala y con la pared exagerada. (b) Perfil de temperatura y de $k_w$ a través de la pared, calculado para LF95 en estado estacionario con la ley lineal de $k_w$ (11 nodos de ejemplo).
 
